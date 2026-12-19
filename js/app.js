@@ -225,20 +225,63 @@
     document.getElementById('hud-title').textContent = ch.name;
     updatePrevNext();
 
-    if (window.Hls && window.Hls.isSupported()) {
-      state.hls = new window.Hls({ enableWorker: true, maxBufferLength: 30, liveSyncDurationCount: 3 });
+    var canNative = videoEl.canPlayType('application/vnd.apple.mpegurl') !== '';
+    var hasHlsJs = Boolean(window.Hls && window.Hls.isSupported());
+
+    function tryNativeFallback() {
+      if (!canNative) {
+        document.getElementById('player-loading').classList.add('hidden');
+        return false;
+      }
+      if (state.hls) {
+        try { state.hls.destroy(); } catch (_) {}
+        state.hls = null;
+      }
+      videoEl.src = ch.url;
+      videoEl.addEventListener('loadedmetadata', safePlay, { once: true });
+      return true;
+    }
+
+    if (hasHlsJs) {
+      var mediaRecoverTries = 0;
+      var networkRecoverTries = 0;
+      state.hls = new window.Hls({
+        enableWorker: false,
+        lowLatencyMode: false,
+        liveDurationInfinity: true,
+        backBufferLength: 60,
+        maxBufferLength: 30,
+        liveSyncDurationCount: 3,
+        manifestLoadingMaxRetry: 4,
+        fragLoadingMaxRetry: 6,
+      });
       state.hls.loadSource(ch.url);
       state.hls.attachMedia(videoEl);
       state.hls.on(window.Hls.Events.MANIFEST_PARSED, safePlay);
       state.hls.on(window.Hls.Events.ERROR, function (_e, data) {
-        if (data && data.fatal) {
-          showToast('שגיאה בטעינת השידור (בדוק כתובת / CORS)', 3000);
-          document.getElementById('player-loading').classList.add('hidden');
+        if (!data || !data.fatal) return;
+        if (data.type === window.Hls.ErrorTypes.NETWORK_ERROR && networkRecoverTries < 3) {
+          networkRecoverTries += 1;
+          showToast('מנסה להתחבר מחדש לזרם...', 1800);
+          setTimeout(function () { if (state.hls) state.hls.startLoad(); }, 1000);
+          return;
+        }
+        if (data.type === window.Hls.ErrorTypes.MEDIA_ERROR && mediaRecoverTries < 2) {
+          mediaRecoverTries += 1;
+          if (mediaRecoverTries === 2) state.hls.swapAudioCodec();
+          state.hls.recoverMediaError();
+          return;
+        }
+        if (!tryNativeFallback()) {
+          showToast('שגיאה בזרם: ' + (data.details || 'לא נתמך'), 3500);
         }
       });
-    } else if (videoEl.canPlayType('application/vnd.apple.mpegurl')) {
+    } else if (canNative) {
       videoEl.src = ch.url;
       videoEl.addEventListener('loadedmetadata', safePlay, { once: true });
+    } else {
+      showToast('הדפדפן לא תומך בניגון HLS', 3000);
+      document.getElementById('player-loading').classList.add('hidden');
     }
     wakeHud();
   }
