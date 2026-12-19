@@ -152,12 +152,23 @@
       if (q && ch.name.toLowerCase().indexOf(q) === -1) return;
       var card = document.createElement('div');
       card.className = 'ch-card';
-      card.innerHTML =
-        '<div class="ch-top">' +
-          '<div class="ch-num" style="background:' + (ch.color || '#0284c7') + '">' + (ch.number || idx + 1) + '</div>' +
-          '<button class="ch-del" type="button">מחק</button>' +
-        '</div>' +
-        '<h3 class="ch-name">' + ch.name + '</h3>';
+      var top = document.createElement('div');
+      top.className = 'ch-top';
+      var numEl = document.createElement('div');
+      numEl.className = 'ch-num';
+      numEl.style.background = ch.color || '#0284c7';
+      numEl.textContent = String(ch.number || idx + 1);
+      var delEl = document.createElement('button');
+      delEl.className = 'ch-del';
+      delEl.type = 'button';
+      delEl.textContent = 'מחק';
+      top.appendChild(numEl);
+      top.appendChild(delEl);
+      var nameEl = document.createElement('h3');
+      nameEl.className = 'ch-name';
+      nameEl.textContent = String(ch.name || '');
+      card.appendChild(top);
+      card.appendChild(nameEl);
 
       card.addEventListener('click', function (ev) {
         if (ev.target && ev.target.classList.contains('ch-del')) return;
@@ -503,10 +514,48 @@
       });
     }
 
+    function decodeBase64UrlUtf8(token) {
+      var b64 = token.replace(/-/g, '+').replace(/_/g, '/');
+      while (b64.length % 4) b64 += '=';
+      var bin = atob(b64);
+      var bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new TextDecoder('utf-8').decode(bytes);
+    }
+
     function applyUrlParams() {
       var raw = (window.location.hash || '').replace(/^#/, '') || (window.location.search || '').replace(/^\?/, '');
       if (!raw) return false;
       var params = new URLSearchParams(raw);
+
+      // Generic direct channels loader: ?channels=<base64url JSON array of {number,name,url,color}>
+      var chToken = params.get('channels');
+      if (chToken) {
+        try {
+          var list = JSON.parse(decodeBase64UrlUtf8(chToken));
+          if (Array.isArray(list)) {
+            var clean = list
+              .filter(function (c) { return c && typeof c.url === 'string' && /^https?:\/\//i.test(c.url); })
+              .map(function (c, idx) {
+                return {
+                  number: Number(c.number) || idx + 1,
+                  name: String(c.name || 'ערוץ ' + (idx + 1)),
+                  url: c.url.trim(),
+                  color: /^#[0-9a-fA-F]{6}$/.test(c.color || '') ? c.color : COLORS[idx % COLORS.length],
+                };
+              });
+            if (clean.length > 0) {
+              saveChannels(clean);
+              renderChannels();
+              state.didAutoOpen = true;
+              var startIdx = clean.findIndex(function (c) { return c.number === 12; });
+              playIndex(startIdx >= 0 ? startIdx : 0);
+              return true;
+            }
+          }
+        } catch (_) {}
+      }
+
       var m3uUrl = params.get('m3u');
       if (!m3uUrl) return false;
       var rawFilter = params.get('filter');
