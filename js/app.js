@@ -5,6 +5,7 @@
 
   var state = {
     channels: loadChannels(),
+    searchQuery: '',
     currentIdx: -1,
     hls: null,
     speedIdx: 0,
@@ -131,6 +132,9 @@
 
   function renderChannels() {
     var grid = document.getElementById('channels-grid');
+    var searchEl = document.getElementById('input-search');
+    if (searchEl) searchEl.classList.toggle('hidden', state.channels.length < 6);
+
     document.getElementById('header-sub').textContent =
       state.channels.length > 0
         ? state.channels.length + ' ערוצים שמורים מקומית בדפדפן'
@@ -142,8 +146,10 @@
       return;
     }
 
+    var q = (state.searchQuery || '').toLowerCase().trim();
     grid.innerHTML = '';
     state.channels.forEach(function (ch, idx) {
+      if (q && ch.name.toLowerCase().indexOf(q) === -1) return;
       var card = document.createElement('div');
       card.className = 'ch-card';
       card.innerHTML =
@@ -446,20 +452,36 @@
       }
     });
 
-    // Optional hash loader: #m3u=https://...&filter=term1,term2
-    var hash = window.location.hash || '';
-    var m = /m3u=([^&]+)/.exec(hash);
-    var fm = /filter=([^&]+)/.exec(hash);
-    var filterTerms = fm ? decodeURIComponent(fm[1]).split(',') : null;
-    if (m) {
-      var m3uUrl = decodeURIComponent(m[1]);
+    var searchEl = document.getElementById('input-search');
+    if (searchEl) {
+      searchEl.addEventListener('input', function () {
+        state.searchQuery = searchEl.value;
+        renderChannels();
+      });
+    }
+
+    function applyUrlParams() {
+      var raw = (window.location.hash || '').replace(/^#/, '') || (window.location.search || '').replace(/^\?/, '');
+      if (!raw) return false;
+      var params = new URLSearchParams(raw);
+      var m3uUrl = params.get('m3u');
+      if (!m3uUrl) return false;
+      var rawFilter = params.get('filter');
+      var filterTerms = rawFilter
+        ? rawFilter.replace(/\+/g, ' ').split(',').map(function (t) { return t.trim(); }).filter(Boolean)
+        : null;
       loadM3uFromUrl(m3uUrl, filterTerms).then(function (count) {
-        if (count > 0 && !state.didAutoOpen) {
+        if (count > 0) {
           state.didAutoOpen = true;
           playIndex(0);
         }
       });
-    } else if (state.channels.length > 0 && !state.didAutoOpen) {
+      return true;
+    }
+
+    window.addEventListener('hashchange', applyUrlParams);
+
+    if (!applyUrlParams() && state.channels.length > 0 && !state.didAutoOpen) {
       state.didAutoOpen = true;
       playIndex(0);
     }

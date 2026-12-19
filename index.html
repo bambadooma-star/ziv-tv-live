@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>ZIV TV Live</title>
-  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/style.css?v=2" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -36,9 +36,12 @@
     <main class="tv-main">
       <!-- Channels View -->
       <section id="view-channels" class="view active">
-        <div class="section-head">
-          <h2>ערוצים מוגדרים</h2>
-          <p class="muted">הנגן לא כולל קישורי שידור מוטמעים — הוסף כתובת M3U או קישורי HLS משלך בהגדרות (נשמר בדפדפן שלך בלבד).</p>
+        <div class="section-head row-gap" style="justify-content:space-between;">
+          <div>
+            <h2>ערוצים מוגדרים</h2>
+            <p class="muted">הנגן לא כולל קישורי שידור מוטמעים — הוסף כתובת M3U או קישורי HLS משלך בהגדרות (נשמר בדפדפן שלך בלבד).</p>
+          </div>
+          <input id="input-search" class="tv-input hidden" type="text" placeholder="חיפוש ערוץ..." style="max-width:260px;" />
         </div>
         <div id="channels-grid" class="channels-grid"></div>
       </section>
@@ -145,6 +148,6 @@
   </div>
 
   <script src="js/hls.min.js" defer></script>
-  <script src="js/app.js" defer></script>
+  <script src="js/app.js?v=2" defer></script>
 </body>
 </html>
