@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#0b1120" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>ZIV TV Live</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <header class="tv-header">
+      <div class="brand-group">
+        <div class="brand-mark">ZIV TV</div>
+        <div>
+          <h1 class="brand-title">ZIV TV Live</h1>
+          <div id="header-sub" class="brand-sub">נגן HLS עצמאי • ללא שרת</div>
+        </div>
+      </div>
+
+      <nav class="tv-nav">
+        <button class="nav-btn active" data-tab="channels">ערוצים</button>
+        <button class="nav-btn" data-tab="settings">הגדרות / ייבוא M3U</button>
+      </nav>
+
+      <div class="header-right">
+        <button id="btn-header-fs" class="fs-btn" type="button">⛶ מסך מלא</button>
+        <div id="header-clock" class="header-clock">--:--</div>
+      </div>
+    </header>
+
+    <main class="tv-main">
+      <!-- Channels View -->
+      <section id="view-channels" class="view active">
+        <div class="section-head">
+          <h2>ערוצים מוגדרים</h2>
+          <p class="muted">הנגן לא כולל קישורי שידור מוטמעים — הוסף כתובת M3U או קישורי HLS משלך בהגדרות (נשמר בדפדפן שלך בלבד).</p>
+        </div>
+        <div id="channels-grid" class="channels-grid"></div>
+      </section>
+
+      <!-- Settings / M3U Import View -->
+      <section id="view-settings" class="view">
+        <div class="section-head">
+          <h2>ייבוא ערוצים (נשמר מקומית בדפדפן)</h2>
+          <p class="muted">אף קישור שידור לא נשלח לשרת ולא מופיע בקוד האתר.</p>
+        </div>
+
+        <div class="settings-grid">
+          <div class="card">
+            <h3>ייבוא מרשימת M3U</h3>
+            <label for="input-m3u-url">כתובת קובץ M3U / M3U8 (URL)</label>
+            <div class="row-gap">
+              <input id="input-m3u-url" class="tv-input" type="text" dir="ltr" placeholder="https://.../playlist.m3u" />
+              <button id="btn-load-m3u-url" class="action-btn primary" type="button">טען מ-URL</button>
+            </div>
+
+            <label for="input-m3u-file">או העלה קובץ `.m3u` מהמחשב / הטלפון</label>
+            <input id="input-m3u-file" class="tv-input" type="file" accept=".m3u,.m3u8,.txt" />
+
+            <label for="input-m3u-text">או הדבק תוכן M3U ידנית</label>
+            <textarea id="input-m3u-text" class="tv-input" rows="5" dir="ltr" placeholder="#EXTM3U&#10;#EXTINF:-1,My Channel&#10;https://example.com/stream.m3u8"></textarea>
+
+            <div class="row-gap">
+              <button id="btn-parse-m3u" class="action-btn primary" type="button">שמור רשימה</button>
+              <button id="btn-clear-channels" class="action-btn danger" type="button">נקה הכול</button>
+            </div>
+            <div id="settings-msg" class="feedback"></div>
+          </div>
+
+          <div class="card">
+            <h3>הוספת ערוץ בודד</h3>
+            <label for="ch-num">מספר ערוץ</label>
+            <input id="ch-num" class="tv-input" type="number" min="1" max="999" placeholder="12" />
+            <label for="ch-name">שם ערוץ</label>
+            <input id="ch-name" class="tv-input" type="text" placeholder="שם הערוץ" />
+            <label for="ch-url">כתובת HLS (`.m3u8`)</label>
+            <input id="ch-url" class="tv-input" type="text" dir="ltr" placeholder="https://.../index.m3u8" />
+            <div class="row-gap">
+              <button id="btn-add-channel" class="action-btn primary" type="button">הוסף ערוץ</button>
+            </div>
+
+            <h3 style="margin-top:16px;">פתיחה מהירה דרך לינק</h3>
+            <p class="small-muted">ניתן לשתף לחברים קישור שמכיל פלייליסט M3U משלהם ב-hash (לא נשמר באתר):<br /><code>#m3u=https://...</code></p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Fullscreen Video Player -->
+    <div id="player-screen" class="player-screen hidden">
+      <video id="tv-video" playsinline autoplay></video>
+      <div id="player-loading" class="player-loading hidden"><div class="spinner"></div><span>טוען שידור...</span></div>
+      <div id="player-toast" class="player-toast hidden"></div>
+      <div id="player-clock" class="player-mini-clock">--:--</div>
+
+      <div id="player-hud" class="player-hud">
+        <div class="hud-top">
+          <div class="row-gap">
+            <button id="btn-back" class="hud-btn" type="button">חזור לרשימה</button>
+            <button id="btn-prev" class="hud-btn" type="button">‹ קודם</button>
+            <button id="btn-next" class="hud-btn" type="button">הבא ›</button>
+          </div>
+          <div class="hud-meta">
+            <div id="hud-badge" class="hud-badge">TV</div>
+            <div>
+              <div id="hud-title" class="hud-title"></div>
+              <div class="hud-sub">שידור חי</div>
+            </div>
+          </div>
+          <button id="btn-player-fs" class="fs-btn" type="button">⛶ מסך מלא</button>
+        </div>
+
+        <div class="hud-bottom">
+          <div class="timeline-row" dir="ltr">
+            <span id="time-cur" class="time-label">00:00</span>
+            <div id="timeline-hit" class="timeline-hit">
+              <div id="timeline-preview" class="timeline-preview hidden">00:00</div>
+              <div class="timeline-track">
+                <div id="timeline-fill" class="timeline-fill"></div>
+                <div id="timeline-thumb" class="timeline-thumb"></div>
+              </div>
+            </div>
+            <span id="time-tot" class="time-label">LIVE</span>
+          </div>
+
+          <div class="controls-row" dir="ltr">
+            <button class="ctrl-btn" data-seek="-300">-5ד</button>
+            <button class="ctrl-btn" data-seek="-60">-1ד</button>
+            <button class="ctrl-btn" data-seek="-15">-15ש</button>
+            <button id="btn-play" class="ctrl-btn primary">❚❚</button>
+            <button class="ctrl-btn" data-seek="15">+15ש</button>
+            <button class="ctrl-btn" data-seek="60">+1ד</button>
+            <button class="ctrl-btn" data-seek="300">+5ד</button>
+            <button id="btn-speed" class="ctrl-btn">1x</button>
+            <button id="btn-live" class="ctrl-btn">חי</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/hls.min.js" defer></script>
+  <script src="js/app.js" defer></script>
+</body>
+</html>
