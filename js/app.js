@@ -286,12 +286,24 @@
 
   function setMsg(txt) { document.getElementById('settings-msg').textContent = txt; }
 
-  function loadM3uFromUrl(url) {
+  function loadM3uFromUrl(url, filterTerms) {
     setMsg('טוען פלייליסט...');
     return fetch(url)
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
       .then(function (txt) {
         var parsed = parseM3u(txt);
+        if (Array.isArray(filterTerms) && filterTerms.length > 0) {
+          var lowered = filterTerms.map(function (t) { return t.toLowerCase().trim(); }).filter(Boolean);
+          var filtered = [];
+          lowered.forEach(function (term) {
+            parsed.forEach(function (ch) {
+              if (ch.name.toLowerCase().indexOf(term) >= 0 && filtered.indexOf(ch) === -1) {
+                filtered.push(ch);
+              }
+            });
+          });
+          if (filtered.length > 0) parsed = filtered;
+        }
         if (parsed.length === 0) throw new Error('לא נמצאו ערוצים תקינים');
         saveChannels(parsed);
         renderChannels();
@@ -434,12 +446,14 @@
       }
     });
 
-    // Optional hash loader: #m3u=https://...
+    // Optional hash loader: #m3u=https://...&filter=term1,term2
     var hash = window.location.hash || '';
     var m = /m3u=([^&]+)/.exec(hash);
+    var fm = /filter=([^&]+)/.exec(hash);
+    var filterTerms = fm ? decodeURIComponent(fm[1]).split(',') : null;
     if (m) {
       var m3uUrl = decodeURIComponent(m[1]);
-      loadM3uFromUrl(m3uUrl).then(function (count) {
+      loadM3uFromUrl(m3uUrl, filterTerms).then(function (count) {
         if (count > 0 && !state.didAutoOpen) {
           state.didAutoOpen = true;
           playIndex(0);
