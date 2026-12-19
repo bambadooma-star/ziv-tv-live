@@ -573,6 +573,33 @@
 
     window.addEventListener('hashchange', applyUrlParams);
 
+    // PWA Service Worker + Install Prompt (Windows Chrome/Edge & Android Chrome)
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(function () {});
+    }
+
+    var deferredInstall = null;
+    var installBtn = document.getElementById('btn-install-app');
+    window.addEventListener('beforeinstallprompt', function (ev) {
+      ev.preventDefault();
+      deferredInstall = ev;
+      if (installBtn) installBtn.classList.remove('hidden');
+    });
+    window.addEventListener('appinstalled', function () {
+      deferredInstall = null;
+      if (installBtn) installBtn.classList.add('hidden');
+    });
+    if (installBtn) {
+      installBtn.addEventListener('click', function () {
+        if (!deferredInstall) return;
+        deferredInstall.prompt();
+        deferredInstall.userChoice.then(function () {
+          deferredInstall = null;
+          installBtn.classList.add('hidden');
+        }).catch(function () {});
+      });
+    }
+
     if (!applyUrlParams() && state.channels.length > 0 && !state.didAutoOpen) {
       state.didAutoOpen = true;
       playIndex(0);
